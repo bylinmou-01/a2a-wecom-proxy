@@ -1,0 +1,9 @@
+# Copy to config/application-local.yml (git-ignored). UTF-8, so Chinese text works here.
+proxy:
+  wecom:
+    thinking-text: 收到，處理中…
+    welcome-text: 你好，我係權限申請助手。
+  session:
+    reset-commands: [重新開始, 重新开始, /reset, reset]
+  guard:
+    sensitive-keywords: [機密, 薪酬]

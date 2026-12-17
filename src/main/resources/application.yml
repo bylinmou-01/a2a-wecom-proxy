@@ -1,0 +1,93 @@
+# All settings can be given as environment variables (names on the right) or in a .env file
+# next to the jar (KEY=VALUE lines, see .env.example). Never commit .env.
+spring:
+  application:
+    name: a2a-wecom-proxy
+  config:
+    import:
+      - optional:file:.env[.properties]
+      # UTF-8 YAML overrides that stay out of git (good place for Chinese texts and keyword lists)
+      - optional:file:./config/application-local.yml
+  datasource:
+    url: ${SESSION_DB_URL:jdbc:h2:file:./data/sessions}
+    username: ${SESSION_DB_USER:sa}
+    password: ${SESSION_DB_PASSWORD:}
+  sql:
+    init:
+      mode: ${SESSION_DB_INIT:always}
+  data:
+    redis:
+      # Only used when HA_MODE=redis (and the "redis" profile turns on its health check).
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  health:
+    redis:
+      enabled: false
+
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"
+
+proxy:
+  a2a:
+    agent-card-url: ${A2A_AGENT_CARD_URL:}
+    rpc-url: ${A2A_RPC_URL:}
+    api-key: ${A2A_API_KEY:}
+    api-key-header: ${A2A_API_KEY_HEADER:Apikey}
+    streaming: ${A2A_STREAMING:auto}
+    timeout-seconds: ${A2A_TIMEOUT_SECONDS:120}
+    context-mode: ${A2A_CONTEXT_MODE:client}
+    reuse-task: ${A2A_REUSE_TASK:input_required}
+    user-id-metadata-key: ${A2A_USER_ID_METADATA_KEY:user_id}
+    send-params-metadata: ${A2A_SEND_PARAMS_METADATA:true}
+    http-proxy: ${A2A_HTTP_PROXY:}
+  session:
+    store: ${SESSION_STORE:jdbc}
+    ttl-hours: ${SESSION_TTL_HOURS:24}
+    scope: ${SESSION_SCOPE:user}
+  wecom:
+    enabled: ${WECOM_ENABLED:false}
+    bot-id: ${WECOM_BOT_ID:}
+    bot-secret: ${WECOM_BOT_SECRET:}
+    ws-url: ${WECOM_WS_URL:wss://openws.work.weixin.qq.com}
+    http-proxy: ${WECOM_HTTP_PROXY:}
+    heartbeat-seconds: ${WECOM_HEARTBEAT_SECONDS:30}
+    worker-threads: ${WECOM_WORKER_THREADS:16}
+    thinking-text: ${WECOM_THINKING_TEXT:收到，處理中…}
+    stream-update-interval-seconds: ${WECOM_STREAM_INTERVAL_SECONDS:1.0}
+    welcome-text: ${WECOM_WELCOME_TEXT:}
+  ha:
+    mode: ${HA_MODE:memory}
+    leader-key: ${HA_LEADER_KEY:agent:wecom:leader}
+    leader-ttl-seconds: ${HA_LEADER_TTL_SECONDS:30}
+  guard:
+    enabled: ${GUARD_ENABLED:true}
+    sensitive-keywords: ${GUARD_SENSITIVE_KEYWORDS:}
+    sensitive-patterns: ${GUARD_SENSITIVE_PATTERNS:}
+    provider: ${GUARD_PROVIDER:allow_all}
+    http-url: ${GUARD_HTTP_URL:}
+    http-api-key: ${GUARD_HTTP_API_KEY:}
+    http-api-key-header: ${GUARD_HTTP_API_KEY_HEADER:Authorization}
+    fail-open: ${GUARD_FAIL_OPEN:false}
+  observability:
+    audit-content: ${AUDIT_CONTENT:false}
+  local-api:
+    # /local/* endpoints and the test page. No authentication: set false where others can reach it.
+    enabled: ${LOCAL_API_ENABLED:true}
+  isolation-test:
+    enabled: ${ISOLATION_TEST:false}
+    script: ${ISOLATION_SCRIPT:}
+    parallel: ${ISOLATION_PARALLEL:false}
+  repl:
+    enabled: ${REPL:false}
+    user: ${REPL_USER:alice}

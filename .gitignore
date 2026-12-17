@@ -1,0 +1,18 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+config/application-local.yml
+# runtime data
+data/
+logs/
+*.mv.db
+*.trace.db
+# build
+target/
+.mvn/wrapper/maven-wrapper.jar
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store

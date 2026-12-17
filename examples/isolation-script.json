@@ -1,0 +1,10 @@
+{
+  "steps": [
+    {"user": "alice", "text": "重新開始"},
+    {"user": "bob", "text": "重新開始"},
+    {"user": "alice", "text": "我叫 Alice"},
+    {"user": "bob", "text": "我叫 Bob"},
+    {"user": "alice", "text": "我叫咩名？", "expect": "Alice", "expect_not": "Bob"},
+    {"user": "bob", "text": "我叫咩名？", "expect": "Bob", "expect_not": "Alice"}
+  ]
+}

@@ -1,0 +1,9 @@
+# Activate with --spring.profiles.active=redis (or SPRING_PROFILES_ACTIVE=redis) for
+# multi-instance HA: Redis leader lock + shared msgid dedup. Untested against a real Redis.
+proxy:
+  ha:
+    mode: redis
+management:
+  health:
+    redis:
+      enabled: true

@@ -1,0 +1,11 @@
+# Built-in mock A2A agent + mock permission service, for local testing without HiAgent.
+# Start with: SPRING_PROFILES_ACTIVE=mock-agent mvn spring-boot:run
+# (server.port must be a fixed port here; the URL below points back at this process)
+proxy:
+  mock:
+    api-key: ${MOCK_API_KEY:test-key}
+  a2a:
+    agent-card-url: http://localhost:${server.port}/mock-a2a/.well-known/agent-card.json
+    api-key: ${MOCK_API_KEY:test-key}
+  session:
+    store: memory

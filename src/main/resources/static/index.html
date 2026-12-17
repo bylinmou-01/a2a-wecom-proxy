@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2A proxy local test</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #f6f6f6; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .pane { flex: 1 1 360px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+  .log { height: 360px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin: 8px 0; white-space: pre-wrap; }
+  .me { color: #1a5fb4; } .bot { color: #222; } .meta { color: #888; font-size: 12px; }
+  input[type=text] { width: 70%; } .user { width: 120px; }
+</style>
+</head>
+<body>
+<h2>A2A proxy local test (no WeCom)</h2>
+<p class="meta">Each pane is one user. Messages go to POST /local/chat. Type 重新開始 to reset that user.</p>
+<div class="row" id="panes"></div>
+<script>
+function pane(defaultUser) {
+  const el = document.createElement('div');
+  el.className = 'pane';
+  el.innerHTML = `<label>user_id <input class="user" value="${defaultUser}"></label>
+    <div class="log"></div>
+    <form><input type="text" placeholder="message"> <button>Send</button></form>`;
+  const log = el.querySelector('.log');
+  const user = el.querySelector('.user');
+  const input = el.querySelector('input[type=text]');
+  const add = (cls, text) => {
+    const d = document.createElement('div'); d.className = cls; d.textContent = text;
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  };
+  el.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = input.value.trim(); if (!text) return;
+    input.value = '';
+    add('me', user.value + ': ' + text);
+    try {
+      const r = await fetch('/local/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.value, text }) });
+      const j = await r.json();
+      add('bot', 'bot: ' + (j.reply ?? j.error));
+      add('meta', `context=${j.context_id} task=${j.task_id} state=${j.state} guard=${j.guard} ${j.elapsed_ms}ms` +
+        (j.error ? ' error=' + j.error : ''));
+    } catch (err) { add('meta', 'request failed: ' + err); }
+  });
+  document.getElementById('panes').appendChild(el);
+}
+pane('alice'); pane('bob');
+</script>
+</body>
+</html>
