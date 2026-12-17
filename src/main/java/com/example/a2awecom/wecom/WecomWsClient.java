@@ -1,8 +1,6 @@
 package com.example.a2awecom.wecom;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -26,6 +24,7 @@ import org.slf4j.LoggerFactory;
 
 import com.example.a2awecom.config.ProxyProperties;
 import com.example.a2awecom.ha.LeaderElector;
+import com.example.a2awecom.network.OutboundProxy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -206,11 +205,10 @@ public class WecomWsClient {
         missedPongs.set(0);
         closed = new CountDownLatch(1);
         HttpClient.Builder hb = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15));
-        if (!props.getHttpProxy().isBlank()) {
-            String[] hp = props.getHttpProxy().split(":");
-            hb.proxy(ProxySelector.of(new InetSocketAddress(hp[0], Integer.parseInt(hp[1]))));
-        }
-        log.info("WeCom connecting to {}", props.getWsUrl());
+        OutboundProxy.configure(hb, props.getProxyHost(), props.getProxyPort(), props.getProxyUser(),
+                props.getProxyPassword());
+        log.info("WeCom connecting to {} {}", props.getWsUrl(),
+                OutboundProxy.describe(props.getProxyHost(), props.getProxyPort(), props.getProxyUser()));
         WebSocket socket = hb.build().newWebSocketBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .buildAsync(URI.create(props.getWsUrl()), new Listener())

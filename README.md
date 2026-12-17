@@ -103,11 +103,61 @@ java -Dstdout.encoding=UTF-8 -jar target/a2a-wecom-proxy-0.1.0-SNAPSHOT.jar --pr
 4. Message the bot. The user first sees the "thinking" text, then the streamed reply.
 
 The server running the proxy must be able to open an outbound WSS connection to the WeCom
-address and an HTTPS connection to the A2A agent. Set `WECOM_HTTP_PROXY` / `A2A_HTTP_PROXY`
-(`host:port`) if it has to go through an HTTP proxy.
+address. On an intranet this usually means the corporate HTTP proxy, see
+[Network setup](#network-setup).
 
 Turn the local API off in any environment other people can reach: `LOCAL_API_ENABLED=false`
 (it has no authentication).
+
+## Network setup
+
+Two outbound connections, each with its own route. Nothing is shared between them.
+
+| Connection | Default | Setting |
+|---|---|---|
+| WeCom long connection (WSS) | direct | `WECOM_PROXY_HOST` / `WECOM_PROXY_PORT` (+ optional `WECOM_PROXY_USER` / `WECOM_PROXY_PASSWORD`) |
+| A2A agent (HTTP/SSE) | **direct** | `A2A_HTTP_PROXY=host:port` only if the agent cannot be reached directly |
+| Permission service (HTTP) | direct | `GUARD_HTTP_PROXY=host:port` likewise |
+
+Typical intranet setup: the internal DNS cannot resolve `openws.work.weixin.qq.com` and there
+is no direct route out, but the corporate HTTP proxy can reach it. The A2A agent is internal and
+is reached directly. So only the WeCom side gets a proxy:
+
+```
+WECOM_PROXY_HOST=proxy.example.internal   # your corporate proxy (placeholder)
+WECOM_PROXY_PORT=8080
+# WECOM_PROXY_USER= / WECOM_PROXY_PASSWORD=  only if the proxy asks for Basic auth
+# A2A_HTTP_PROXY stays empty: A2A goes direct
+```
+
+How it works:
+
+- The WebSocket goes through an **HTTP CONNECT tunnel**: the proxy receives
+  `CONNECT openws.work.weixin.qq.com:443`, then TLS and the WebSocket handshake run inside the
+  tunnel end to end.
+- **DNS is resolved by the proxy.** The proxy address is passed to the JDK unresolved and the
+  target host name is sent to the proxy as text; this server never looks up the WeCom host
+  locally. The proxy host itself is resolved by the internal DNS when the connection opens.
+- Empty `WECOM_PROXY_HOST` means a direct connection. JVM flags such as `-Dhttps.proxyHost` are
+  **not** used by any client, so the behaviour does not depend on how Java was started.
+- Basic proxy auth: the JDK turns Basic off for CONNECT tunnels by default. When
+  `WECOM_PROXY_USER` is set the proxy switches it back on at startup (system properties
+  `jdk.http.auth.tunneling.disabledSchemes` and `jdk.http.auth.proxying.disabledSchemes`), unless
+  you already set them with `-D`. NTLM/Kerberos proxies are not supported by the JDK client.
+
+Checking the route from the server (PowerShell: use `curl.exe`, not `curl`):
+
+```
+# 1) tunnel: expect "HTTP/1.1 200" for the CONNECT
+curl.exe -v -x http://proxy.example.internal:8080 https://openws.work.weixin.qq.com/
+# 2) WebSocket handshake through the tunnel: expect "HTTP/1.1 101 Switching Protocols"
+curl.exe -v -x http://proxy.example.internal:8080 --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" https://openws.work.weixin.qq.com/
+```
+
+A `404` from a plain GET in step 1 only shows that the tunnel and TLS work; it is not a
+WebSocket handshake. The final check is to start the jar with `WECOM_ENABLED=true` and real bot
+credentials: the log shows `WeCom connecting to ... via HTTP proxy ...` and then
+`WeCom authenticated`.
 
 ## Configuration
 
@@ -126,6 +176,7 @@ Chinese texts in environment variables or in `config/application-local.yml` (UTF
 | `A2A_CONTEXT_MODE` | `client` | `client`: proxy creates a contextId per user; `server`: agent assigns it |
 | `A2A_REUSE_TASK` | `input_required` | resend taskId only while the last task waits for input; `never` to disable |
 | `A2A_USER_ID_METADATA_KEY` | `user_id` | metadata key carrying the WeCom userid |
+| `A2A_HTTP_PROXY` | empty (direct) | `host:port`, only if the A2A agent is not reachable directly |
 | `SESSION_STORE` | `jdbc` | `jdbc` (H2 file `./data/sessions` by default) or `memory` |
 | `SESSION_DB_URL` / `_USER` / `_PASSWORD` | H2 file | any JDBC URL (MySQL, PostgreSQL ...) |
 | `SESSION_TTL_HOURS` | `24` | idle mapping expires, next message starts a new context |
@@ -133,6 +184,8 @@ Chinese texts in environment variables or in `config/application-local.yml` (UTF
 | `WECOM_ENABLED` | `false` | connect to WeCom |
 | `WECOM_BOT_ID` / `WECOM_BOT_SECRET` | | smart bot credentials |
 | `WECOM_WS_URL` | `wss://openws.work.weixin.qq.com` | long-connection address |
+| `WECOM_PROXY_HOST` / `WECOM_PROXY_PORT` | empty / `8080` | HTTP proxy for the WeCom WebSocket only (CONNECT, proxy resolves DNS) |
+| `WECOM_PROXY_USER` / `WECOM_PROXY_PASSWORD` | empty | Basic auth for that proxy, if it asks |
 | `WECOM_HEARTBEAT_SECONDS` | `30` | ping interval (2 missed = reconnect) |
 | `WECOM_THINKING_TEXT` | `收到，處理中…` | first stream frame |
 | `WECOM_STREAM_INTERVAL_SECONDS` | `1.0` | minimum gap between stream updates |
@@ -143,6 +196,7 @@ Chinese texts in environment variables or in `config/application-local.yml` (UTF
 | `GUARD_SENSITIVE_KEYWORDS` / `_PATTERNS` | empty | comma lists; empty means nothing is sensitive |
 | `GUARD_PROVIDER` | `allow_all` | `http` to call the permission service |
 | `GUARD_HTTP_URL` / `_API_KEY` / `_API_KEY_HEADER` | / / `Authorization` | permission service |
+| `GUARD_HTTP_PROXY` | empty (direct) | `host:port` for the permission service, if needed |
 | `GUARD_FAIL_OPEN` | `false` | show the reply if the permission service is down |
 | `LOCAL_API_ENABLED` | `true` | `/local/*` and the test page |
 | `AUDIT_CONTENT` | `false` | include message text in audit lines |

@@ -1,8 +1,6 @@
 package com.example.a2awecom.a2a;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.example.a2awecom.config.ProxyProperties;
+import com.example.a2awecom.network.OutboundProxy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -61,10 +60,8 @@ public class JsonRpcA2aAgentClient implements A2aAgentClient {
                     HttpClient.Builder b = HttpClient.newBuilder()
                             .connectTimeout(Duration.ofSeconds(props.getConnectTimeoutSeconds()))
                             .followRedirects(HttpClient.Redirect.NORMAL);
-                    if (props.getHttpProxy() != null && !props.getHttpProxy().isBlank()) {
-                        String[] hp = props.getHttpProxy().split(":");
-                        b.proxy(ProxySelector.of(new InetSocketAddress(hp[0], Integer.parseInt(hp[1]))));
-                    }
+                    // direct by default; A2A_HTTP_PROXY only if the A2A host is not reachable directly
+                    OutboundProxy.configure(b, props.getHttpProxy());
                     http = b.build();
                 }
             }

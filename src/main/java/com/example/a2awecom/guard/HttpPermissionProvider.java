@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 import com.example.a2awecom.config.ProxyProperties;
+import com.example.a2awecom.network.OutboundProxy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -26,7 +27,9 @@ public class HttpPermissionProvider implements PermissionProvider {
     public HttpPermissionProvider(ProxyProperties.Guard cfg, ObjectMapper mapper) {
         this.cfg = cfg;
         this.mapper = mapper;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(cfg.getHttpTimeoutSeconds())).build();
+        this.http = OutboundProxy.configure(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(cfg.getHttpTimeoutSeconds())),
+                cfg.getHttpProxy()).build();
     }
 
     @Override

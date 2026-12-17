@@ -60,7 +60,11 @@ proxy:
     bot-id: ${WECOM_BOT_ID:}
     bot-secret: ${WECOM_BOT_SECRET:}
     ws-url: ${WECOM_WS_URL:wss://openws.work.weixin.qq.com}
-    http-proxy: ${WECOM_HTTP_PROXY:}
+    # Corporate HTTP proxy for the WeCom WebSocket only (A2A goes direct).
+    proxy-host: ${WECOM_PROXY_HOST:}
+    proxy-port: ${WECOM_PROXY_PORT:8080}
+    proxy-user: ${WECOM_PROXY_USER:}
+    proxy-password: ${WECOM_PROXY_PASSWORD:}
     heartbeat-seconds: ${WECOM_HEARTBEAT_SECONDS:30}
     worker-threads: ${WECOM_WORKER_THREADS:16}
     thinking-text: ${WECOM_THINKING_TEXT:收到，處理中…}
@@ -78,6 +82,7 @@ proxy:
     http-url: ${GUARD_HTTP_URL:}
     http-api-key: ${GUARD_HTTP_API_KEY:}
     http-api-key-header: ${GUARD_HTTP_API_KEY_HEADER:Authorization}
+    http-proxy: ${GUARD_HTTP_PROXY:}
     fail-open: ${GUARD_FAIL_OPEN:false}
   observability:
     audit-content: ${AUDIT_CONTENT:false}

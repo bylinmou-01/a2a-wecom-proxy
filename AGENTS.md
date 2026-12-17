@@ -126,6 +126,8 @@ src/main/java/com/example/a2awecom/
   ha/        LeaderElector, AlwaysLeaderElector, RedisLeaderElector, IdempotencyStore,
              InMemoryIdempotencyStore, RedisIdempotencyStore, HaConfig
   wecom/     WecomWsClient, MessageDispatcher, StreamReplyPublisher, WecomProtocol, WecomConfig
+  network/   OutboundProxy (per-client HTTP proxy or direct; CONNECT, unresolved names, Basic auth),
+             ProxyAuthEnvironmentPostProcessor (early Basic-auth switch, META-INF/spring.factories)
   observability/ TraceContext, AuditLogger
   local/     LocalChatController (/local/*), IsolationCheck, IsolationRunner, ConsoleRepl
   mock/      MockA2aAgentController (profile mock-agent), MockPermissionController (mock-agent),
@@ -136,14 +138,15 @@ src/main/resources/
   application-redis.yml     HA_MODE=redis + Redis health
   schema.sql                proxy_session table (portable SQL)
   static/index.html         two-user local test page
-src/test/java/...           unit tests, LocalModeIntegrationTest, WecomEndToEndTest
+src/test/java/...           unit tests, LocalModeIntegrationTest, WecomEndToEndTest, WecomViaProxyTest,
+                            network/TestHttpProxy (tiny CONNECT proxy for tests)
 examples/                   isolation-script.json, application-local.example.yml
 ```
 
 ## 4. How to run and test
 
 ```bash
-mvn -B test                    # must stay green; 22 tests, all against mocks
+mvn -B test                    # must stay green; 28 tests, all against mocks
 mvn -B -DskipTests package
 java -jar target/a2a-wecom-proxy-0.1.0-SNAPSHOT.jar --spring.profiles.active=mock-agent   # page on :8080
 java -jar target/a2a-wecom-proxy-0.1.0-SNAPSHOT.jar --spring.profiles.active=mock-agent --proxy.isolation-test.enabled=true
@@ -164,6 +167,8 @@ What the tests cover (all **mock only**):
 |---|---|
 | `LocalModeIntegrationTest` | two-user isolation (sequential and parallel), a leak is detected when the agent ignores identity, reset gives a new contextId, multi-turn input-required task keeps its taskId and a finished task is not reused, guard allow/deny/redact and buffering, permission service down fails closed, wrong API key surfaces as an error, `message/send` fallback, HTTP endpoints |
 | `WecomEndToEndTest` | subscribe, thinking frame then stream frames, two WeCom users kept apart, JDBC store, msgid de-dup, group `@mention` stripping, reset over WeCom |
+| `WecomViaProxyTest` | WeCom WebSocket through a test HTTP proxy that demands Basic auth: CONNECT carries the unresolvable host name (`*.invalid`), so the target is never resolved locally; A2A calls do not touch the proxy |
+| `OutboundProxyTest`, `ProxyAuthEnvironmentPostProcessorTest` | direct when no host, unresolved proxy address, `host:port` parsing, no credentials in logs; Basic-for-CONNECT switch set at startup only when a proxy user is configured |
 | unit tests | SSE parsing, A2A result folding, UTF-8 truncation at 20480 bytes, text extraction, in-memory dedup TTL |
 
 Not tested at all: reconnect/backoff and the heartbeat dead-connection path against a misbehaving
@@ -204,6 +209,13 @@ the real HiAgent agent, the real permission service.
    compatibility with the HA design. The interfaces and lock key/TTL follow the diagram.
 9. **Sessions in JDBC (H2 file by default).** Survives restarts with no extra server; point it
    at MySQL/PostgreSQL by URL. Memory store for tests.
+10. **Proxy only for WeCom, A2A direct.** The owner tested from the intranet: the internal DNS
+    cannot resolve the WeCom host, while a CONNECT through the corporate HTTP proxy reaches it
+    (no proxy auth). The A2A agent works directly. So each client has its own route
+    (`WECOM_PROXY_*`, `A2A_HTTP_PROXY`, `GUARD_HTTP_PROXY`), all direct by default, and nothing is
+    shared. The proxy address is passed unresolved so the proxy does DNS. Every client sets an
+    explicit selector, so JVM `-Dhttps.proxyHost` never changes the route by accident. The real
+    proxy host is deployment config: never put it in the repo.
 
 ## 6. Permission API contract (draft)
 
@@ -243,8 +255,12 @@ metadata) or from the permission system.
 5. **WeCom address for a private deployment.** Default is the public WeCom address; a privately
    deployed WeCom has its own (`WECOM_WS_URL`). Confirm whether the smart bot long connection is
    available there at all.
-6. **Network.** The server must reach WeCom (outbound WSS) and the agent (HTTPS). Confirm proxy
-   needs (`WECOM_HTTP_PROXY`, `A2A_HTTP_PROXY`).
+6. **Network.** Known: WeCom only through the corporate HTTP proxy (CONNECT works, no auth),
+   A2A direct (README "Network setup"). Not yet seen: a full WebSocket handshake (101) and
+   `WeCom authenticated` through that proxy. The owner's plain GET on `/` through the tunnel
+   returned 404, which is expected for a non-WebSocket request but should be confirmed with the
+   handshake check in the README. If the proxy closes idle tunnels, the 30 s heartbeat should
+   keep it open; watch for regular reconnects in the log.
 7. **Heartbeat interval.** The official SDKs use 30 s; the design says 25 to 30 s (unconfirmed).
 8. **Timeouts.** WeCom's limit on how long a stream may stay open is not documented in the SDKs;
    the proxy uses a 120 s A2A timeout. Long agent runs may need a "still working" update or a

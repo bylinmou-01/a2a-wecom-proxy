@@ -76,6 +76,8 @@ public class ProxyProperties {
         private String httpApiKey = "";
         private String httpApiKeyHeader = "Authorization";
         private int httpTimeoutSeconds = 5;
+        /** Optional HTTP proxy for the permission service, host:port. Empty (default) = direct. */
+        private String httpProxy = "";
         /** If the permission system errors: false = withhold the reply (safe default), true = let it through. */
         private boolean failOpen = false;
         private String deniedText = "抱歉，你暫時冇權限查看呢個回覆嘅內容。";
@@ -95,6 +97,8 @@ public class ProxyProperties {
         public void setHttpApiKey(String v) { this.httpApiKey = v; }
         public String getHttpApiKeyHeader() { return httpApiKeyHeader; }
         public void setHttpApiKeyHeader(String v) { this.httpApiKeyHeader = v; }
+        public String getHttpProxy() { return httpProxy; }
+        public void setHttpProxy(String v) { this.httpProxy = v; }
         public int getHttpTimeoutSeconds() { return httpTimeoutSeconds; }
         public void setHttpTimeoutSeconds(int v) { this.httpTimeoutSeconds = v; }
         public boolean isFailOpen() { return failOpen; }
@@ -135,7 +139,10 @@ public class ProxyProperties {
         private String userIdMetadataKey = "user_id";
         /** Also copy metadata into params.metadata (not only message.metadata). */
         private boolean sendParamsMetadata = true;
-        /** Optional HTTP proxy for A2A calls, host:port. Empty = JVM default (https.proxyHost etc.). */
+        /**
+         * Optional HTTP proxy for A2A calls, host:port. Empty (default) = direct connection; the
+         * HiAgent A2A endpoint is reached directly on the intranet. Not shared with the WeCom proxy.
+         */
         private String httpProxy = "";
 
         public String getAgentCardUrl() { return agentCardUrl; }
@@ -194,8 +201,15 @@ public class ProxyProperties {
         private String botSecret = "";
         /** Public WeCom: wss://openws.work.weixin.qq.com. A privately deployed WeCom has its own address. */
         private String wsUrl = "wss://openws.work.weixin.qq.com";
-        /** Optional HTTP proxy for the websocket, host:port. */
-        private String httpProxy = "";
+        /**
+         * Outbound HTTP proxy for the WeCom WebSocket (CONNECT tunnel). Empty = direct. The WeCom
+         * host name is sent to the proxy unresolved, so the proxy does the DNS lookup.
+         */
+        private String proxyHost = "";
+        private int proxyPort = 8080;
+        /** Only if the proxy asks for Basic auth. */
+        private String proxyUser = "";
+        private String proxyPassword = "";
         private int heartbeatSeconds = 30;
         private int replyAckTimeoutSeconds = 5;
         /** -1 = retry forever */
@@ -217,8 +231,14 @@ public class ProxyProperties {
         public void setBotSecret(String v) { this.botSecret = v; }
         public String getWsUrl() { return wsUrl; }
         public void setWsUrl(String v) { this.wsUrl = v; }
-        public String getHttpProxy() { return httpProxy; }
-        public void setHttpProxy(String v) { this.httpProxy = v; }
+        public String getProxyHost() { return proxyHost; }
+        public void setProxyHost(String v) { this.proxyHost = v; }
+        public int getProxyPort() { return proxyPort; }
+        public void setProxyPort(int v) { this.proxyPort = v; }
+        public String getProxyUser() { return proxyUser; }
+        public void setProxyUser(String v) { this.proxyUser = v; }
+        public String getProxyPassword() { return proxyPassword; }
+        public void setProxyPassword(String v) { this.proxyPassword = v; }
         public int getHeartbeatSeconds() { return heartbeatSeconds; }
         public void setHeartbeatSeconds(int v) { this.heartbeatSeconds = v; }
         public int getReplyAckTimeoutSeconds() { return replyAckTimeoutSeconds; }

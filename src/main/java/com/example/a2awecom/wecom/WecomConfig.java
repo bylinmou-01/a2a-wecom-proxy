@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import com.example.a2awecom.config.ProxyProperties;
 import com.example.a2awecom.ha.IdempotencyStore;
 import com.example.a2awecom.ha.LeaderElector;
+import com.example.a2awecom.network.OutboundProxy;
 import com.example.a2awecom.reply.ReplyPipeline;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -31,6 +32,11 @@ public class WecomConfig implements SmartLifecycle {
 
     public WecomConfig(ProxyProperties props, ObjectMapper mapper, ReplyPipeline pipeline,
                        IdempotencyStore idempotency, LeaderElector leader, MeterRegistry meters) {
+        ProxyProperties.Wecom w = props.getWecom();
+        if (!w.getProxyHost().isBlank() && !w.getProxyUser().isBlank()) {
+            // before any java.net.http client exists: the JDK reads these properties only once
+            OutboundProxy.enableBasicAuthForProxies();
+        }
         this.dispatcher = new MessageDispatcher(props.getWecom(), mapper, pipeline, idempotency, meters);
         this.client = new WecomWsClient(props.getWecom(), props.getHa(), leader, mapper, dispatcher::onFrame);
         this.dispatcher.attach(client);
